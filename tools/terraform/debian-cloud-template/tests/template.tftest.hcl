@@ -9,7 +9,7 @@ variables {
   node_name    = "pve1"
   template_id  = 9001
   storage_pool = "local-lvm"
-  image_path   = "/var/lib/packer/debian-13-genericcloud-agent.qcow2"
+  image_path   = "tests/fixtures/image.qcow2"
 }
 
 run "defaults_apply" {
@@ -78,6 +78,11 @@ run "defaults_apply" {
   assert {
     condition     = proxmox_virtual_environment_file.image.source_file[0].file_name == "debian-13-genericcloud-agent.qcow2"
     error_message = "Expected uploaded file name to be derived from template_name"
+  }
+
+  assert {
+    condition     = proxmox_virtual_environment_file.image.source_file[0].checksum == filesha256("tests/fixtures/image.qcow2")
+    error_message = "Expected the image checksum so a rebuilt qcow2 is detected and re-uploaded"
   }
 }
 

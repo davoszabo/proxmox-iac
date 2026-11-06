@@ -50,6 +50,9 @@ resource "proxmox_virtual_environment_file" "image" {
   source_file {
     path      = var.image_path
     file_name = "${var.template_name}.qcow2"
+    # Without a checksum the provider does not notice a rebuilt qcow2 at the same path, so the
+    # upload (and replace_triggered_by below) never fires.
+    checksum = filesha256(var.image_path)
   }
 }
 

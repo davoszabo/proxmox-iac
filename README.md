@@ -115,6 +115,37 @@ Or read them from environment variables (Semaphore secrets), as `examples/invent
 
 The Proxmox API token needs `VM.GuestAgent.Audit` (PVE 9 removed `VM.Monitor`), and `VM.Migrate` if any VM uses `VM_template_node`.
 
+### Proxmox roles and API tokens
+
+Run on a Proxmox node as root. Two roles, one per job, so the VM-provisioning token cannot upload or delete images and the template-builder token cannot clone or power VMs. This follows the [bpg/proxmox authentication guide](https://registry.terraform.io/providers/bpg/proxmox/latest/docs#authentication), narrowed to what each Ansible role does.
+
+**`TofuProvision`** - `terraform/provision` (clone, configure, start, destroy VMs; guest-agent calls). Token goes into the cluster inventory's vault (`proxmox_api_token`) or `PROXMOX_VE_API_TOKEN`:
+
+```sh
+pveum user add terraform@pve
+pveum role add TofuProvision -privs "VM.Allocate,VM.Audit,VM.Clone,VM.Config.CDROM,VM.Config.CPU,VM.Config.Cloudinit,VM.Config.Disk,VM.Config.HWType,VM.Config.Memory,VM.Config.Network,VM.Config.Options,VM.GuestAgent.Audit,VM.Migrate,VM.PowerMgmt,Datastore.AllocateSpace,Datastore.Audit,Sys.Audit,SDN.Use"
+pveum aclmod / -user terraform@pve -role TofuProvision
+pveum user token add terraform@pve tofu --privsep=0
+```
+
+**`TofuTemplate`** - `packer/build-template` (upload and import the qcow2, create and replace the template VM). Token goes into the packer inventory's vault (`inventory/group_vars/packer_build/`):
+
+```sh
+pveum user add packer@pve
+pveum role add TofuTemplate -privs "VM.Allocate,VM.Audit,VM.Config.CPU,VM.Config.Cloudinit,VM.Config.Disk,VM.Config.HWType,VM.Config.Memory,VM.Config.Network,VM.Config.Options,Datastore.Allocate,Datastore.AllocateSpace,Datastore.AllocateTemplate,Datastore.Audit,Sys.Audit,SDN.Use"
+pveum aclmod / -user packer@pve -role TofuTemplate
+pveum user token add packer@pve tofu --privsep=0
+```
+
+Each `token add` prints the secret once; store it as `<user>!<tokenid>=<secret>`, e.g. `terraform@pve!tofu=<secret>`.
+
+- `--privsep=0` makes the token inherit the user's permissions. With `--privsep=1` the role must also be granted to the token itself: `pveum aclmod / -token 'terraform@pve!tofu' -role TofuProvision`.
+- `Datastore.Allocate` (template role only) is what lets OpenTofu delete the uploaded image when a rebuilt qcow2 replaces it (`proxmox_virtual_environment_file.image`). Without it the replace fails with `HTTP 403 ... Permission check failed (/storage/local, Datastore.Allocate)` after the old template VM was already destroyed.
+- `VM.Migrate` is only needed if a VM uses `VM_template_node`.
+- The lists are starting points and the privilege set changed in PVE 9. When an operation fails with `Permission check failed (<path>, <Privilege>)`, add the privilege it names: `pveum role modify <Role> --privs <Privilege> --append 1`.
+- Inspect what a token can do with `pveum user token permissions terraform@pve tofu`.
+- Some operations (privileged containers, certain `arch` settings) are refused for API tokens even with broad roles; the provider documents these limits.
+
 ## 1. Remote OpenTofu state (S3)
 
 State is no longer stored next to the Terraform files. Configure `tf_backend` in the inventory:
