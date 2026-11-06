@@ -51,7 +51,7 @@ run "defaults_apply" {
   }
 
   assert {
-    condition     = tolist(proxmox_virtual_environment_vm.template.tags) == tolist(["template", "debian-13"])
+    condition     = tolist(proxmox_virtual_environment_vm.template.tags) == tolist(["template"])
     error_message = "Expected fixed template tags"
   }
 

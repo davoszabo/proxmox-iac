@@ -61,7 +61,7 @@ resource "proxmox_virtual_environment_vm" "template" {
   started         = false
   on_boot         = false
   bios            = "seabios"
-  tags            = ["template", "debian-13"]
+  tags            = ["template"]
   keyboard_layout = "hu"
 
   agent {
