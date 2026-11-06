@@ -25,7 +25,7 @@ roles/                          # Thin Ansible orchestration only - no infra sou
     └── build-template/            # Drives tools/packer/debian-cloud/ + tools/terraform/debian-cloud-template/
 
 templates/backend.hcl.j2        # Shared OpenTofu S3 backend template, used by both roles above
-playbooks/                      # Entry points: terraform-provision.yaml, packer-build-template.yaml
+playbooks/                      # Entry points: terraform-provision.yaml, packer-build-template.yaml, k3s-post-provision.yaml
 inventory/                      # Your inventories + vault (local, not committed)
 examples/inventory.example.yaml # Every accepted inventory key with its default - start here
 ```
@@ -253,7 +253,7 @@ Packer is used **only** to build the template:
 4. `cloud-init clean`, wipe machine-id and SSH host keys, delete the throwaway authorized_keys.
 5. Upload the qcow2 through the Proxmox API (`import` content type) and convert VM `packer.template_id` to a template.
 
-Image inputs are set under `packer:` in the inventory; any key left out keeps the default in `debian-cloud.pkr.hcl`: `timezone` (falls back to the top-level `timezone`), `iso_url`, `iso_checksum`, `packages` (replaces the default list; must keep `qemu-guest-agent`), `services`, `shutdown_grace_period` / `shutdown_grace_period_critical_pods` (default `60s` / `20s`, written to `/etc/rancher/k3s/kubelet-shutdown.yaml` for the kubelet's graceful node shutdown; empty disables it; point k3s at it with `--kubelet-arg=config=/etc/rancher/k3s/kubelet-shutdown.yaml`), `accelerator`, `disk_size` (GB, also used for the template disk). See `inventory/packer-debian13.yaml` for a standalone build-only inventory that runs on the local machine.
+Image inputs are set under `packer:` in the inventory; any key left out keeps the default in `debian-cloud.pkr.hcl`: `timezone` (falls back to the top-level `timezone`), `iso_url`, `iso_checksum`, `packages` (replaces the default list; must keep `qemu-guest-agent`), `services`, `accelerator`, `disk_size` (GB, also used for the template disk). See `inventory/packer-debian13.yaml` for a standalone build-only inventory that runs on the local machine.
 
 Clone-time user, password, SSH key, and network still come from OpenTofu `initialization` (Proxmox-native cloud-init, not snippets). `VM_ssh_pubkey` is optional.
 
@@ -295,3 +295,13 @@ Always use `--check` before execute.
 ansible-playbook playbooks/terraform-provision.yaml -i inventory/test.yaml --check
 ansible-playbook playbooks/terraform-provision.yaml -i inventory/test.yaml
 ```
+
+## Post-provision (k3s nodes)
+
+The Packer image stays generic. Node settings that only matter to k3s are applied afterwards by `playbooks/k3s-post-provision.yaml` (role `roles/k3s/post-provision`). Run it after `terraform-provision.yaml` and before the k3s-ansible `site.yml`, with the k3s-ansible inventory (hosts in `k3s_cluster`, SSH key from the Semaphore Key Store):
+
+```sh
+ansible-playbook playbooks/k3s-post-provision.yaml -i inventory/k3s-citadel-cluster.k3s-ansible.semaphore.yaml
+```
+
+It writes the kubelet graceful-shutdown config to `/etc/rancher/k3s/kubelet-shutdown.yaml` (`kubelet_shutdown_grace_period`, default `60s`, and `kubelet_shutdown_grace_period_critical_pods`, default `20s`; whole seconds, empty skips it). k3s reads it through `--kubelet-arg=config=/etc/rancher/k3s/kubelet-shutdown.yaml` in `extra_args`, so the file must exist before k3s starts; on a running node, restart `k3s-agent` (or `k3s`) after changing it. If `unattended-upgrades` capped the logind inhibitor delay at 30s, that drop-in is masked.

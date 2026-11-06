@@ -89,28 +89,6 @@ variable "services" {
   }
 }
 
-variable "shutdown_grace_period" {
-  type        = string
-  default     = "60s"
-  description = "Kubelet shutdownGracePeriod baked into /etc/rancher/k3s/kubelet-shutdown.yaml (whole seconds, e.g. 60s). Empty disables the file. Keep it below the Proxmox VM shutdown timeout (default 180s)."
-
-  validation {
-    condition     = can(regex("^([0-9]+s)?$", var.shutdown_grace_period))
-    error_message = "The shutdown_grace_period must be whole seconds like 60s, or empty."
-  }
-}
-
-variable "shutdown_grace_period_critical_pods" {
-  type        = string
-  default     = "20s"
-  description = "Part of shutdown_grace_period reserved for critical pods; must be less than it."
-
-  validation {
-    condition     = can(regex("^([0-9]+s)?$", var.shutdown_grace_period_critical_pods))
-    error_message = "The shutdown_grace_period_critical_pods must be whole seconds like 20s, or empty."
-  }
-}
-
 source "qemu" "debian" {
   accelerator          = var.accelerator
   disk_image           = true
@@ -160,8 +138,6 @@ build {
       "TEMPLATE_BUILD_USER=${var.build_user}",
       "TEMPLATE_PACKAGES=${join(",", var.packages)}",
       "TEMPLATE_SERVICES=${join(",", var.services)}",
-      "TEMPLATE_SHUTDOWN_GRACE=${var.shutdown_grace_period}",
-      "TEMPLATE_SHUTDOWN_GRACE_CRITICAL_PODS=${var.shutdown_grace_period_critical_pods}",
     ]
     script = "${path.root}/scripts/provision.sh"
   }

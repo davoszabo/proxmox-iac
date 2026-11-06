@@ -1,0 +1,6 @@
+# Kubelet graceful node shutdown: on shutdown the node delays power-off while it terminates pods
+# (needs systemd inhibitor locks). Both values are whole seconds; empty skips the role's work.
+# k3s picks the file up via --kubelet-arg=config={{ kubelet_shutdown_config_path }} in extra_args.
+kubelet_shutdown_grace_period: 60s
+kubelet_shutdown_grace_period_critical_pods: 20s
+kubelet_shutdown_config_path: /etc/rancher/k3s/kubelet-shutdown.yaml

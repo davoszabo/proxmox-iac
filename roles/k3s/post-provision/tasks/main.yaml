@@ -1,0 +1,51 @@
+- name: Validate the kubelet shutdown grace periods
+  ansible.builtin.assert:
+    that:
+      - kubelet_shutdown_grace_period is match('^[0-9]+s$')
+      - kubelet_shutdown_grace_period_critical_pods is match('^[0-9]+s$')
+      - (kubelet_shutdown_grace_period_critical_pods | regex_replace('s$', '') | int)
+        < (kubelet_shutdown_grace_period | regex_replace('s$', '') | int)
+    fail_msg: >-
+      kubelet_shutdown_grace_period and kubelet_shutdown_grace_period_critical_pods must be whole
+      seconds like 60s, and the critical-pods value must be less than the grace period.
+  when: kubelet_shutdown_grace_period | length > 0
+
+- name: Create the config directory
+  ansible.builtin.file:
+    path: "{{ kubelet_shutdown_config_path | dirname }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: kubelet_shutdown_grace_period | length > 0
+
+- name: Write the kubelet graceful shutdown config
+  ansible.builtin.copy:
+    dest: "{{ kubelet_shutdown_config_path }}"
+    content: |
+      apiVersion: kubelet.config.k8s.io/v1beta1
+      kind: KubeletConfiguration
+      shutdownGracePeriod: {{ kubelet_shutdown_grace_period }}
+      shutdownGracePeriodCriticalPods: {{ kubelet_shutdown_grace_period_critical_pods }}
+    owner: root
+    group: root
+    mode: "0644"
+  when: kubelet_shutdown_grace_period | length > 0
+
+# unattended-upgrades caps the logind inhibitor delay at 30s, which would cut a longer grace period short.
+- name: Look for the unattended-upgrades logind delay cap
+  ansible.builtin.stat:
+    path: /etc/systemd/logind.conf.d/unattended-upgrades-logind-maxdelay.conf
+  register: logind_maxdelay
+  when: kubelet_shutdown_grace_period | length > 0
+
+- name: Mask the unattended-upgrades logind delay cap
+  ansible.builtin.file:
+    src: /dev/null
+    dest: /etc/systemd/logind.conf.d/unattended-upgrades-logind-maxdelay.conf
+    state: link
+    force: true
+  when:
+    - kubelet_shutdown_grace_period | length > 0
+    - logind_maxdelay.stat.exists
+    - not logind_maxdelay.stat.islnk

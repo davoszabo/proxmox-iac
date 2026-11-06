@@ -1,0 +1,10 @@
+---
+
+# Node prep that does not belong in the generic Packer image. Run it after terraform-provision and
+# before the k3s-ansible site.yml, with the k3s-ansible inventory (hosts in k3s_cluster).
+- name: Post-provision k3s nodes
+  hosts: k3s_cluster
+  gather_facts: false
+  become: true
+  roles:
+    - role: k3s/post-provision
