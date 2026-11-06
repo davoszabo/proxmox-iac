@@ -28,6 +28,28 @@ if [ -n "${TEMPLATE_TIMEZONE:-}" ] && [ -f "/usr/share/zoneinfo/${TEMPLATE_TIMEZ
   echo "${TEMPLATE_TIMEZONE}" > /etc/timezone
 fi
 
+# Kubelet graceful node shutdown (needs systemd inhibitor locks): the node delays shutdown to
+# terminate pods first. k3s picks the file up via --kubelet-arg=config=/etc/rancher/k3s/kubelet-shutdown.yaml.
+if [ -n "${TEMPLATE_SHUTDOWN_GRACE:-}" ]; then
+  grace="${TEMPLATE_SHUTDOWN_GRACE}"
+  critical="${TEMPLATE_SHUTDOWN_GRACE_CRITICAL_PODS:?shutdown_grace_period_critical_pods must be set with shutdown_grace_period}"
+  if [ "${critical%s}" -ge "${grace%s}" ]; then
+    echo "shutdown_grace_period_critical_pods (${critical}) must be less than shutdown_grace_period (${grace})" >&2
+    exit 1
+  fi
+  install -d -m 0755 /etc/rancher/k3s
+  cat > /etc/rancher/k3s/kubelet-shutdown.yaml <<EOF
+apiVersion: kubelet.config.k8s.io/v1beta1
+kind: KubeletConfiguration
+shutdownGracePeriod: ${grace}
+shutdownGracePeriodCriticalPods: ${critical}
+EOF
+  # unattended-upgrades caps the logind inhibitor delay at 30s, which would cut a longer grace period short.
+  if [ -e /etc/systemd/logind.conf.d/unattended-upgrades-logind-maxdelay.conf ]; then
+    ln -sf /dev/null /etc/systemd/logind.conf.d/unattended-upgrades-logind-maxdelay.conf
+  fi
+fi
+
 for service in "${services[@]}"; do
   systemctl enable "${service}"
 done

@@ -253,7 +253,7 @@ Packer is used **only** to build the template:
 4. `cloud-init clean`, wipe machine-id and SSH host keys, delete the throwaway authorized_keys.
 5. Upload the qcow2 through the Proxmox API (`import` content type) and convert VM `packer.template_id` to a template.
 
-Image inputs are set under `packer:` in the inventory; any key left out keeps the default in `debian-cloud.pkr.hcl`: `timezone` (falls back to the top-level `timezone`), `iso_url`, `iso_checksum`, `packages` (replaces the default list; must keep `qemu-guest-agent`), `services`, `accelerator`, `disk_size` (GB, also used for the template disk). See `inventory/packer-debian13.yaml` for a standalone build-only inventory that runs on the local machine.
+Image inputs are set under `packer:` in the inventory; any key left out keeps the default in `debian-cloud.pkr.hcl`: `timezone` (falls back to the top-level `timezone`), `iso_url`, `iso_checksum`, `packages` (replaces the default list; must keep `qemu-guest-agent`), `services`, `shutdown_grace_period` / `shutdown_grace_period_critical_pods` (default `60s` / `20s`, written to `/etc/rancher/k3s/kubelet-shutdown.yaml` for the kubelet's graceful node shutdown; empty disables it; point k3s at it with `--kubelet-arg=config=/etc/rancher/k3s/kubelet-shutdown.yaml`), `accelerator`, `disk_size` (GB, also used for the template disk). See `inventory/packer-debian13.yaml` for a standalone build-only inventory that runs on the local machine.
 
 Clone-time user, password, SSH key, and network still come from OpenTofu `initialization` (Proxmox-native cloud-init, not snippets). `VM_ssh_pubkey` is optional.
 
