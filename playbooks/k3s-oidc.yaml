@@ -1,0 +1,11 @@
+---
+
+# Not part of k3s-post-provision: run it once the SSO is installed in the cluster. Uses the
+# k3s-ansible inventory (control planes in `master`). Run it before site.yml on a new cluster, or
+# restart k3s on the control planes afterwards, because kube-apiserver reads the args only at start.
+- name: Configure OIDC login on the k3s control planes
+  hosts: master
+  gather_facts: false
+  become: true
+  roles:
+    - role: k3s/oidc

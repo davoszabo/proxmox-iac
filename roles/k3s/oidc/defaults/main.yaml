@@ -1,0 +1,12 @@
+# OIDC login (e.g. Headlamp) on the control planes, written to the k3s config file as
+# kube-apiserver-arg entries. Issuer and client id are required: this role only runs when you
+# invoke playbooks/k3s-oidc.yaml, so it fails instead of silently doing nothing. The CA is optional
+# and is written to k3s_oidc_ca_file when k3s_oidc_ca_pem is set. kube-apiserver only reads these at
+# start, so restart k3s on a running control plane after changing any of them.
+k3s_oidc_issuer_url: ""
+k3s_oidc_client_id: ""
+k3s_oidc_username_claim: email
+k3s_oidc_groups_claim: groups
+k3s_oidc_ca_pem: ""
+k3s_oidc_ca_file: /var/lib/rancher/k3s/server/tls/davoslab-root-ca.pem
+k3s_config_path: /etc/rancher/k3s/config.yaml

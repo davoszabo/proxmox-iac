@@ -1,0 +1,48 @@
+- name: Require the OIDC issuer URL and client id
+  ansible.builtin.assert:
+    that:
+      - k3s_oidc_issuer_url | length > 0
+      - k3s_oidc_client_id | length > 0
+    fail_msg: k3s_oidc_issuer_url and k3s_oidc_client_id must both be set.
+
+- name: Create the k3s config directory
+  ansible.builtin.file:
+    path: "{{ k3s_config_path | dirname }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Create the OIDC CA directory
+  ansible.builtin.file:
+    path: "{{ k3s_oidc_ca_file | dirname }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+  when: k3s_oidc_ca_pem | length > 0
+
+- name: Write the OIDC CA
+  ansible.builtin.copy:
+    dest: "{{ k3s_oidc_ca_file }}"
+    content: "{{ k3s_oidc_ca_pem }}"
+    owner: root
+    group: root
+    mode: "0644"
+  when: k3s_oidc_ca_pem | length > 0
+
+- name: Write the k3s config with the OIDC apiserver args
+  ansible.builtin.copy:
+    dest: "{{ k3s_config_path }}"
+    content: |
+      kube-apiserver-arg:
+        - "oidc-issuer-url={{ k3s_oidc_issuer_url }}"
+        - "oidc-client-id={{ k3s_oidc_client_id }}"
+        - "oidc-username-claim={{ k3s_oidc_username_claim }}"
+        - "oidc-groups-claim={{ k3s_oidc_groups_claim }}"
+      {% if k3s_oidc_ca_pem | length > 0 %}
+        - "oidc-ca-file={{ k3s_oidc_ca_file }}"
+      {% endif %}
+    owner: root
+    group: root
+    mode: "0600"
