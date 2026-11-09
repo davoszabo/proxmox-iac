@@ -6,10 +6,11 @@
   gather_facts: false
   tasks:
     - name: Checking OpenTofu version
-      ansible.builtin.command: "tofu -v"
+      ansible.builtin.command: "tofu version"
       register: opentofu_version
       failed_when: opentofu_version.rc != 0
       changed_when: false
+      check_mode: false
 
     - name: Include roles
       ansible.builtin.import_role:
