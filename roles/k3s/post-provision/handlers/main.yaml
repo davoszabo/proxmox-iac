@@ -1,0 +1,7 @@
+# logind reads its drop-ins at start. On a node where k3s already runs, restart the kubelet
+# (k3s or k3s-node) afterwards so it re-checks InhibitDelayMaxSec.
+- name: Restart systemd-logind
+  ansible.builtin.systemd:
+    name: systemd-logind
+    state: restarted
+  when: kubelet_shutdown_restart_logind | bool

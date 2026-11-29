@@ -33,11 +33,27 @@
   when: kubelet_shutdown_grace_period | length > 0
 
 # unattended-upgrades caps the logind inhibitor delay at 30s, which would cut a longer grace period short.
+# Debian ships the drop-in under /usr/lib and it sorts after the kubelet's 99-kubelet.conf, so it wins;
+# a same-named symlink to /dev/null in /etc masks it (Ubuntu and older releases ship it in /etc).
 - name: Look for the unattended-upgrades logind delay cap
   ansible.builtin.stat:
-    path: /etc/systemd/logind.conf.d/unattended-upgrades-logind-maxdelay.conf
+    path: "{{ item }}/unattended-upgrades-logind-maxdelay.conf"
+  loop:
+    - /usr/lib/systemd/logind.conf.d
+    - /etc/systemd/logind.conf.d
   register: logind_maxdelay
   when: kubelet_shutdown_grace_period | length > 0
+
+- name: Create the logind drop-in directory
+  ansible.builtin.file:
+    path: /etc/systemd/logind.conf.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when:
+    - kubelet_shutdown_grace_period | length > 0
+    - logind_maxdelay.results | selectattr('stat.exists') | list | length > 0
 
 - name: Mask the unattended-upgrades logind delay cap
   ansible.builtin.file:
@@ -45,7 +61,18 @@
     dest: /etc/systemd/logind.conf.d/unattended-upgrades-logind-maxdelay.conf
     state: link
     force: true
+  notify: Restart systemd-logind
   when:
     - kubelet_shutdown_grace_period | length > 0
-    - logind_maxdelay.stat.exists
-    - not logind_maxdelay.stat.islnk
+    - logind_maxdelay.results | selectattr('stat.exists') | list | length > 0
+
+- name: Set the kernel limits k3s nodes need
+  ansible.posix.sysctl:
+    name: "{{ item.key }}"
+    value: "{{ item.value | string }}"
+    sysctl_file: "{{ k3s_node_sysctl_file }}"
+    sysctl_set: "{{ k3s_node_sysctl_apply }}"
+    reload: "{{ k3s_node_sysctl_apply }}"
+    state: present
+  loop: "{{ k3s_node_sysctls | dict2items }}"
+  when: k3s_node_sysctls | length > 0

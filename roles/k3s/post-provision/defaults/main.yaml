@@ -4,3 +4,14 @@
 kubelet_shutdown_grace_period: 60s
 kubelet_shutdown_grace_period_critical_pods: 20s
 kubelet_shutdown_config_path: /etc/rancher/k3s/kubelet-shutdown.yaml
+# Restart systemd-logind after masking the unattended-upgrades delay cap so the change applies now.
+kubelet_shutdown_restart_logind: true
+
+# Kernel limits for k3s nodes. Debian defaults fs.inotify.max_user_instances to 128, and every root
+# process (k3s, containerd and each shim) shares that pool, so a busy node runs out and `kubectl logs -f`
+# fails with "failed to create fsnotify watcher: too many open files". Empty dict skips it.
+k3s_node_sysctls:
+  fs.inotify.max_user_instances: 8192
+  fs.inotify.max_user_watches: 524288
+k3s_node_sysctl_file: /etc/sysctl.d/90-k3s-node.conf
+k3s_node_sysctl_apply: true
