@@ -204,6 +204,7 @@ Optional per-VM keys already wired into `modules/vm/main.tf` include:
 - `VM_memory_balloon_max` - enables ballooning: `VM_memory` becomes the guaranteed minimum (Proxmox `balloon`), this the maximum (Proxmox `memory`). Unset = fixed `VM_memory`, no balloon device. Must be >= `VM_memory`.
 - `VM_template_node` - node that holds `VM_template_id`, when it differs from `VM_target_node`. On non-shared storage the provider clones on that node, then migrates the clone to `VM_target_node` (the token needs `VM.Migrate`).
 
+- `VM_on_boot` - start the VM when its node boots (default `true`, the provider default). Set `false` for VMs managed by Proxmox HA, which the HA manager starts; it does not touch HA or replication settings.
 - `VM_storage_discard` - disk `discard` (default `on`, so guest TRIM frees space on ZFS/LVM-thin); set `ignore` to disable.
 
 The VM resource sets `migrate = true`: changing `VM_target_node` migrates the VM instead of re-creating it. After migrating a VM by hand in Proxmox, update its `VM_target_node` - otherwise the next apply migrates it back. To spread the clone I/O, create VMs on the template's node first, migrate them later, then update the inventory; `--check` should then show no changes.
@@ -219,7 +220,7 @@ Fully generating `.tf` from Ansible templates is possible but loses static valid
 - Every wired setting gets a default in `tools/terraform/provision/modules/vm/main.tf` matching today's hardcoded value via `try(var.config.<key>, <default>)`, so leaving the `VM_*` var unset is always a no-op.
 - `variable "vms"` is typed `any` on purpose — an `object()` schema would give type-checking, but this project favors one explicit `try()` line per feature over a second place to edit.
 
-Currently wired this way: `keyboard_layout`, `network_bridge`/`network_model`, `serial_device`, `vga_type`, `boot_order`, `scsi_hardware` (all default to today's values — see caveats below on `scsi_hardware`).
+Currently wired this way: `keyboard_layout`, `on_boot`, `network_bridge`/`network_model`, `serial_device`, `vga_type`, `boot_order`, `scsi_hardware` (all default to today's values — see caveats below on `scsi_hardware`).
 
 Not parameterizable at all: `lifecycle { prevent_destroy, ignore_changes }`. Terraform requires `lifecycle` meta-argument values to be static literals, and the `for_each` module instances share the module's one `lifecycle` block — there's no per-VM override possible here, by language design.
 

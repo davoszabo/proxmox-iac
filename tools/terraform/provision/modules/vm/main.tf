@@ -5,7 +5,10 @@ resource "proxmox_virtual_environment_vm" "node" {
   node_name = var.config.target_node
   # A changed VM_target_node migrates the VM instead of destroy/re-create (blocked by prevent_destroy).
   # After a manual migration in Proxmox, update VM_target_node, or the next apply migrates it back.
-  migrate         = true
+  migrate = true
+  # Start the VM when its node boots. Provider default is true; VMs under Proxmox HA are started by the
+  # HA manager, so set VM_on_boot: false for those.
+  on_boot         = try(var.config.on_boot, true)
   keyboard_layout = try(var.config.keyboard_layout, "hu")
 
   clone {

@@ -115,6 +115,11 @@ run "optional_fields_default" {
   }
 
   assert {
+    condition     = module.vm["test-vm"].vm.on_boot == true
+    error_message = "Expected on_boot to default to true (the provider default)"
+  }
+
+  assert {
     condition     = module.vm["test-vm"].vm.tags == null
     error_message = "Expected tags to be null when config.tags is unset"
   }
@@ -192,6 +197,7 @@ run "optional_fields_override" {
           password        = "s3cret"
           ssh_pubkey      = "ssh-ed25519 AAAATESTKEY"
           storage_discard = "ignore"
+          on_boot         = false
         }
       }
     }
@@ -200,6 +206,11 @@ run "optional_fields_override" {
   assert {
     condition     = module.vm["test-vm"].vm.disk[0].discard == "ignore"
     error_message = "Expected config.storage_discard to override the default"
+  }
+
+  assert {
+    condition     = module.vm["test-vm"].vm.on_boot == false
+    error_message = "Expected config.on_boot = false to override the default"
   }
 
   assert {
