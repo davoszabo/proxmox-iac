@@ -1,0 +1,14 @@
+# Longhorn node requirements (its preflight check): iSCSI initiator, NFS client for RWX volumes,
+# cryptsetup and dm_crypt for encrypted volumes. The Debian cloud kernel ships these as modules.
+longhorn_prereq_packages:
+  - open-iscsi
+  - nfs-common
+  - cryptsetup
+  - dmsetup
+# Loaded now and on every boot (/etc/modules-load.d/<module>.conf).
+longhorn_prereq_modules:
+  - iscsi_tcp
+  - dm_crypt
+  - nfs
+longhorn_prereq_services:
+  - iscsid

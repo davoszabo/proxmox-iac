@@ -1,0 +1,22 @@
+- name: Install the Longhorn node packages
+  ansible.builtin.apt:
+    name: "{{ longhorn_prereq_packages }}"
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Load the Longhorn kernel modules now and on boot
+  community.general.modprobe:
+    name: "{{ item }}"
+    state: present
+    persistent: present
+  loop: "{{ longhorn_prereq_modules }}"
+
+- name: Enable and start the Longhorn node services
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+  loop: "{{ longhorn_prereq_services }}"
+  # In --check mode the packages are not installed yet, so the units do not exist.
+  ignore_errors: "{{ ansible_check_mode }}"

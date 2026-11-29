@@ -1,0 +1,11 @@
+---
+
+# Longhorn's preflight needs open-iscsi, cryptsetup and a few kernel modules on every node that runs
+# Longhorn. Uses the k3s-ansible inventory (workers in `node`); pass -e longhorn_prereq_hosts=k3s_cluster
+# to include the control plane. Independent of k3s-post-provision; safe to rerun.
+- name: Install Longhorn node prerequisites
+  hosts: "{{ longhorn_prereq_hosts | default('node') }}"
+  gather_facts: false
+  become: true
+  roles:
+    - role: k3s/longhorn-prereqs

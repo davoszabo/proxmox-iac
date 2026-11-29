@@ -333,17 +333,28 @@ ansible-playbook playbooks/terraform-provision.yaml -i inventory/test.yaml
 The Packer image stays generic. Node settings that only matter to k3s are applied afterwards by `playbooks/k3s-post-provision.yaml` (role `roles/k3s/post-provision`). Run it after `terraform-provision.yaml` and before the k3s-ansible `site.yml`, with the k3s-ansible inventory (hosts in `k3s_cluster`, SSH key from the Semaphore Key Store):
 
 ```sh
-ansible-playbook playbooks/k3s-post-provision.yaml -i inventory/k3s-citadel-cluster.k3s-ansible.semaphore.yaml
+ansible-playbook playbooks/k3s-post-provision.yaml -i inventory/cluster.yaml
 ```
 
 It writes the kubelet graceful-shutdown config to `/etc/rancher/k3s/kubelet-shutdown.yaml` (`kubelet_shutdown_grace_period`, default `60s`, and `kubelet_shutdown_grace_period_critical_pods`, default `20s`; whole seconds, empty skips it). k3s reads it through `--kubelet-arg=config=/etc/rancher/k3s/kubelet-shutdown.yaml` in `extra_args`, so the file must exist before k3s starts; on a running node, restart `k3s-agent` (or `k3s`) after changing it. If `unattended-upgrades` capped the logind inhibitor delay at 30s, that drop-in is masked.
+
 
 ### OIDC login (separate job, off by default)
 
 `playbooks/k3s-oidc.yaml` (role `roles/k3s/oidc`) is independent of the kubelet config above and is not run by `k3s-post-provision.yaml`. Run it once your SSO is installed in the cluster, with the k3s-ansible inventory, against the control planes (hosts in `master`):
 
 ```sh
-ansible-playbook playbooks/k3s-oidc.yaml -i inventory/k3s-citadel-cluster.k3s-ansible.semaphore.yaml
+ansible-playbook playbooks/k3s-oidc.yaml -i inventory/cluster.yaml
 ```
 
 Set `k3s_oidc_issuer_url` and `k3s_oidc_client_id` in the inventory (both required; the run fails without them), optionally `k3s_oidc_username_claim` (default `email`), `k3s_oidc_groups_claim` (default `groups`) and `k3s_oidc_ca_pem` (written to `k3s_oidc_ca_file`, default `/var/lib/rancher/k3s/server/tls/davoslab-root-ca.pem`, and passed as `oidc-ca-file`). It writes `/etc/rancher/k3s/config.yaml` with the `kube-apiserver-arg` entries. kube-apiserver reads them only at start: run it before k3s-ansible's `site.yml` on a new cluster, or restart `k3s` on a running control plane. Users still need ClusterRoleBindings to the `email` or `groups` values.
+
+### Longhorn node prerequisites (separate job)
+
+Longhorn's preflight needs the iSCSI initiator, cryptsetup and a few kernel modules on every node it runs on. `playbooks/k3s-longhorn-prereqs.yaml` (role `roles/k3s/longhorn-prereqs`) installs `open-iscsi`, `nfs-common`, `cryptsetup` and `dmsetup`, loads `iscsi_tcp`, `dm_crypt` and `nfs` now and on boot, and enables `iscsid`. It runs on the workers (`node` group) of the k3s-ansible inventory; add `-e longhorn_prereq_hosts=k3s_cluster` for the control plane too. It is idempotent and independent of the other post-provision jobs:
+
+```sh
+ansible-playbook playbooks/k3s-longhorn-prereqs.yaml -i inventory/cluster.yaml
+```
+
+Package, module and service lists are the `longhorn_prereq_*` variables in the role defaults. The Longhorn preflight itself can be rerun afterwards to confirm.
