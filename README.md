@@ -21,8 +21,10 @@ tools/                           # Non-Ansible tool source, kept out of roles/pl
 roles/                          # Thin Ansible orchestration only - no infra source
 ├── terraform/
 │   └── provision/                 # Drives tools/terraform/provision/ via community.general.terraform
-└── packer/
-    └── build-template/            # Drives tools/packer/debian-cloud/ + tools/terraform/debian-cloud-template/
+├── packer/
+│   └── build-template/            # Drives tools/packer/debian-cloud/ + tools/terraform/debian-cloud-template/
+└── vault/
+    └── secrets/                   # Optional: reads the secrets from HashiCorp Vault, used by both roles above
 
 templates/backend.hcl.j2        # Shared OpenTofu S3 backend template, used by both roles above
 playbooks/                      # Entry points: terraform-provision.yaml, packer-build-template.yaml, k3s-post-provision.yaml
@@ -111,9 +113,51 @@ Create an inventory and a matching vault (see `inventory/`). Add these vault key
 - `tf_backend_secret_key`
 - any `ca_cert_*` keys referenced by `packer.ca_certs` (PEM content, optional — see [§2](#2-debian-cloud-image-with-qemu-guest-agent-packer))
 
-Or read them from environment variables (Semaphore secrets), as `examples/inventory.example.yaml` does: `PROXMOX_VE_API_TOKEN`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `VM_PASSWORD`.
+Or read them from environment variables (Semaphore secrets), as `examples/inventory.example.yaml` does: `PROXMOX_VE_API_TOKEN`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `VM_PASSWORD`. Or from HashiCorp Vault, see below.
 
 The Proxmox API token needs `VM.GuestAgent.Audit` (PVE 9 removed `VM.Monitor`), and `VM.Migrate` if any VM uses `VM_template_node`.
+
+### Secrets from HashiCorp Vault (optional)
+
+With `cluster.hashi_vault.enabled: true` the provision and packer roles read their secrets from a Vault KV v2 mount (default `iac`) and use them instead of the inventory values (ansible-vault or `lookup('env', ...)`); with it off nothing changes. Fields marked optional keep the inventory value when absent.
+
+| Path under `iac/` | Fields | Used by |
+|---|---|---|
+| `proxmox/provision` | `api_token` | provision (`proxmox.api_token`) |
+| `proxmox/template` | `api_token` | packer (the template token, see the roles below) |
+| `tfstate` | `access_key`, `secret_key` | both (`tf_backend.*`) |
+| `vms/<tf_workspace>` | `password`, `ssh_pubkey` (both optional) | provision (`VM_password`, `VM_ssh_pubkey` of every VM) |
+
+Inventory (`cluster.vars`; every key but `enabled` is optional, defaults shown):
+
+```yaml
+hashi_vault:
+  enabled: true
+  url: "https://vault.example.lan"   # default: $VAULT_ADDR
+  mount: iac
+  ca_cert: /path/to/ca.crt           # default: VAULT_CACERT / REQUESTS_CA_BUNDLE / system trust
+  approle_mount: approle
+  # paths: {proxmox: ..., tfstate: ..., vms: ...}   # override the paths in the table
+```
+
+Login: AppRole when `VAULT_ROLE_ID` is set (with `VAULT_SECRET_ID`; use Semaphore secret environment variables), otherwise your own token (`vault login`, or `VAULT_TOKEN`). The role logs in once per run and reuses the token for all reads, so a wrong secret id counts as one failed attempt against Vault's user lockout, not one per path. Secret values never reach the output (`no_log`). The collection and the Python library are needed on the runner: `ansible-galaxy collection install -r collections/requirements.yml` and `pip install hvac` (both are in the devcontainer and Semaphore reads `collections/requirements.yml`).
+
+One-time Vault setup (admin; needs `vault` and a token that may do this):
+
+```sh
+vault secrets enable -path=iac -version=2 kv
+vault policy write iac-ansible - <<'HCL'
+path "iac/data/*" { capabilities = ["read"] }
+HCL
+vault auth enable approle   # skip if already enabled
+vault write auth/approle/role/iac-ansible token_policies=iac-ansible token_ttl=10m token_max_ttl=30m
+vault read -field=role_id auth/approle/role/iac-ansible/role-id
+vault write -f -field=secret_id auth/approle/role/iac-ansible/secret-id
+vault kv put iac/proxmox/provision api_token='terraform@pve!tofu=<secret>'
+vault kv put iac/proxmox/template api_token='packer@pve!tofu=<secret>'
+vault kv put iac/tfstate access_key=<key> secret_key=<secret>
+vault kv put iac/vms/<tf_workspace> password=<cloud-init password> ssh_pubkey='ssh-ed25519 AAAA...'
+```
 
 ### Proxmox roles and API tokens
 
@@ -270,6 +314,7 @@ Setup used with `examples/inventory.example.yaml`:
 - Inventory: paste the YAML as a static inventory. Paste the root CA PEM into `root_ca_pem`; `tf_backend.ca_cert` and `packer.ca_certs` both read it, so no CA file is needed on the runner. A pasted inventory has no `group_vars/` or `certs/` next to it, so `{{ inventory_dir }}/...` paths and vault files do not work there.
 - Variable Group > Secrets: add `PROXMOX_VE_API_TOKEN`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `VM_PASSWORD` as environment variables. The inventory reads them with `lookup('ansible.builtin.env', ...)`; the roles fail early if a required one is empty.
 - No vault password is needed when the inventory holds no vault-encrypted values.
+- Secrets from HashiCorp Vault instead of Semaphore secrets: set `hashi_vault.enabled: true` (and `url`) in the inventory and give the variable group only `VAULT_ROLE_ID` and `VAULT_SECRET_ID` as secret environment variables; see [Secrets from HashiCorp Vault](#secrets-from-hashicorp-vault-optional). Semaphore must trust Vault's CA (the runner image's CA bundle) and reach Vault.
 
 Semaphore itself is managed in your other repo — this project only needs a runner image with the same tools as `.devcontainer/Dockerfile`.
 

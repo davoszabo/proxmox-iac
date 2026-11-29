@@ -11,6 +11,7 @@
 # Secrets are read from environment variables, so the file holds none and can be pasted into
 # Semaphore as-is: add them under Variable Groups > Secrets as environment variables.
 # Locally: export them, or swap each lookup for a vault var (e.g. "{{ vault.proxmox_api_token }}").
+# Or keep them in HashiCorp Vault: set hashi_vault.enabled below and drop the lookups (README, "Secrets from HashiCorp Vault").
 #   PROXMOX_VE_API_TOKEN   user@realm!tokenid=uuid
 #   AWS_ACCESS_KEY_ID      S3 (RustFS) access key for the state bucket
 #   AWS_SECRET_ACCESS_KEY  S3 (RustFS) secret key
@@ -30,6 +31,19 @@ cluster:
     state: present                  # optional, present | absent. Dry run = ansible-playbook --check
     tf_workspace: my-cluster        # REQUIRED (provision). One workspace per inventory/cluster
     timezone: Europe/Budapest       # optional, image timezone fallback (see packer.timezone)
+
+    # --- Secrets from HashiCorp Vault (optional) ------------------------------------------------
+    # When enabled, the roles read these from the KV v2 mount and override the inventory values:
+    #   proxmox/provision api_token | proxmox/template api_token | tfstate access_key, secret_key
+    #   vms/<tf_workspace> password, ssh_pubkey (both optional)
+    # Login: AppRole if VAULT_ROLE_ID (+ VAULT_SECRET_ID) is set, else your token (VAULT_TOKEN or ~/.vault-token).
+    # hashi_vault:
+    #   enabled: true
+    #   url: "https://vault.example.lan"   # optional, VAULT_ADDR
+    #   mount: iac                         # optional, iac
+    #   ca_cert: "/path/to/ca.crt"         # optional, VAULT_CACERT / system trust
+    #   approle_mount: approle             # optional, approle
+    #   paths: {proxmox: proxmox/provision, tfstate: tfstate, vms: "vms/my-cluster"}   # optional
 
     # --- OpenTofu state in S3 -----------------------------------------------------------------
     tf_backend:

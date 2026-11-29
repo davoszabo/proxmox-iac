@@ -4,6 +4,10 @@ FROM mcr.microsoft.com/devcontainers/python:3.12-bookworm
 ARG ANSIBLE_VERSION="14.3.1"
 RUN pip install ansible==${ANSIBLE_VERSION}
 
+# Python client for the community.hashi_vault modules (roles/vault/secrets)
+ARG HVAC_VERSION="2.4.0"
+RUN pip install hvac==${HVAC_VERSION}
+
 ARG ANSIBLE_DEV_TOOLS_VERSION="26.8.0"
 RUN pip install ansible-dev-tools==${ANSIBLE_DEV_TOOLS_VERSION}
 

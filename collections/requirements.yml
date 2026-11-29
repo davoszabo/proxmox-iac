@@ -1,0 +1,5 @@
+# Installed by Semaphore before a run, locally with: ansible-galaxy collection install -r collections/requirements.yml
+collections:
+  - name: ansible.posix
+  - name: community.general
+  - name: community.hashi_vault   # needs the Python package hvac on the Ansible machine

@@ -2,6 +2,13 @@
   ansible.builtin.set_fact:
     cluster: "{{ hostvars[groups.cluster[0]] }}"
 
+- name: Read secrets from Vault
+  ansible.builtin.include_role:
+    name: vault/secrets
+  vars:
+    vault_secrets_reads: "{{ packer_build_template_vault_reads }}"
+  when: cluster.hashi_vault.enabled | default(false) | bool
+
 - name: Require S3 backend and Packer settings
   ansible.builtin.assert:
     that:

@@ -22,3 +22,14 @@ tf_backend_ca_file: >-
 # Absolute path of tofu (community.general.terraform needs one): /usr/bin/tofu in the
 # devcontainer, /usr/local/bin/tofu in the Semaphore image. Override with -e if not on PATH.
 tofu_binary_path: "{{ lookup('ansible.builtin.pipe', 'command -v tofu') }}"
+
+# Read when cluster.hashi_vault.enabled (see roles/vault/secrets). Paths are under cluster.hashi_vault.mount
+# and can be changed with cluster.hashi_vault.paths.{proxmox,tfstate}.
+packer_build_template_vault_reads:
+  - path: "{{ cluster.hashi_vault.paths.proxmox | default('proxmox/template') }}"
+    fields:
+      - {key: api_token, dest: proxmox.api_token}
+  - path: "{{ cluster.hashi_vault.paths.tfstate | default('tfstate') }}"
+    fields:
+      - {key: access_key, dest: tf_backend.access_key}
+      - {key: secret_key, dest: tf_backend.secret_key}
