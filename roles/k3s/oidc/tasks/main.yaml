@@ -46,3 +46,25 @@
     owner: root
     group: root
     mode: "0600"
+
+- name: Pin the OIDC issuer hostname in /etc/hosts
+  ansible.builtin.lineinfile:
+    path: "{{ k3s_oidc_hosts_file }}"
+    regexp: '^\S+\s+{{ k3s_oidc_issuer_host | regex_escape }}(\s|$)'
+    line: "{{ k3s_oidc_issuer_ip }} {{ k3s_oidc_issuer_host }}"
+  when: k3s_oidc_issuer_ip | length > 0
+
+- name: Look for the cloud-init hosts template
+  ansible.builtin.stat:
+    path: "{{ k3s_oidc_hosts_template }}"
+  register: oidc_hosts_template
+  when: k3s_oidc_issuer_ip | length > 0
+
+- name: Keep the pinned hostname across cloud-init rewrites of /etc/hosts
+  ansible.builtin.lineinfile:
+    path: "{{ k3s_oidc_hosts_template }}"
+    regexp: '^\S+\s+{{ k3s_oidc_issuer_host | regex_escape }}(\s|$)'
+    line: "{{ k3s_oidc_issuer_ip }} {{ k3s_oidc_issuer_host }}"
+  when:
+    - k3s_oidc_issuer_ip | length > 0
+    - oidc_hosts_template.stat.exists

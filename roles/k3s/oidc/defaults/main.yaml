@@ -10,3 +10,12 @@ k3s_oidc_groups_claim: groups
 k3s_oidc_ca_pem: ""
 k3s_oidc_ca_file: /var/lib/rancher/k3s/server/tls/davoslab-root-ca.pem
 k3s_config_path: /etc/rancher/k3s/config.yaml
+
+# kube-apiserver is a Go program, and Go's resolver treats an NXDOMAIN answer for the AAAA record as
+# "no such host" (some DNS servers answer that way for names that only have an A record). When set,
+# the issuer hostname is pinned in /etc/hosts. cloud-init (manage_etc_hosts) rewrites /etc/hosts from
+# its template on boot, so the template gets the entry too. Empty skips it.
+k3s_oidc_issuer_ip: ""
+k3s_oidc_issuer_host: "{{ k3s_oidc_issuer_url | urlsplit('hostname') }}"
+k3s_oidc_hosts_file: /etc/hosts
+k3s_oidc_hosts_template: /etc/cloud/templates/hosts.debian.tmpl

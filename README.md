@@ -347,7 +347,7 @@ It writes the kubelet graceful-shutdown config to `/etc/rancher/k3s/kubelet-shut
 ansible-playbook playbooks/k3s-oidc.yaml -i inventory/cluster.yaml
 ```
 
-Set `k3s_oidc_issuer_url` and `k3s_oidc_client_id` in the inventory (both required; the run fails without them), optionally `k3s_oidc_username_claim` (default `email`), `k3s_oidc_groups_claim` (default `groups`) and `k3s_oidc_ca_pem` (written to `k3s_oidc_ca_file`, default `/var/lib/rancher/k3s/server/tls/davoslab-root-ca.pem`, and passed as `oidc-ca-file`). It writes `/etc/rancher/k3s/config.yaml` with the `kube-apiserver-arg` entries. kube-apiserver reads them only at start: run it before k3s-ansible's `site.yml` on a new cluster, or restart `k3s` on a running control plane. Users still need ClusterRoleBindings to the `email` or `groups` values.
+Set `k3s_oidc_issuer_url` and `k3s_oidc_client_id` in the inventory (both required; the run fails without them), optionally `k3s_oidc_username_claim` (default `email`), `k3s_oidc_groups_claim` (default `groups`) and `k3s_oidc_ca_pem` (written to `k3s_oidc_ca_file`, default `/var/lib/rancher/k3s/server/tls/davoslab-root-ca.pem`, and passed as `oidc-ca-file`). It writes `/etc/rancher/k3s/config.yaml` with the `kube-apiserver-arg` entries. kube-apiserver reads them only at start: run it before k3s-ansible's `site.yml` on a new cluster, or restart `k3s` on a running control plane. Users still need ClusterRoleBindings to the `email` or `groups` values. If your DNS server answers NXDOMAIN for the issuer's AAAA record, kube-apiserver (a Go program) fails with `no such host`; set `k3s_oidc_issuer_ip` to pin the hostname in `/etc/hosts` (and in the cloud-init hosts template, so reboots keep it).
 
 ### Longhorn node prerequisites (separate job)
 
